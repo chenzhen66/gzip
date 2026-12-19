@@ -183,6 +183,13 @@ fn fmt_date(ms: Option<i64>) -> String {
     )
 }
 
+fn archive_display_name(path: &str) -> String {
+    Path::new(path)
+        .file_name()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| path.to_string())
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
     Settings,
@@ -204,6 +211,33 @@ struct Notice {
     wide: bool,
 }
 
+#[derive(Clone)]
+enum PasswordAction {
+    Open { path: String },
+    Extract {
+        listing: ArchiveListing,
+        dest: String,
+        selected: Vec<String>,
+        policy: String,
+        open_after: bool,
+    },
+    Test,
+    Preview,
+    Delete { entry: String },
+}
+
+#[derive(Clone)]
+struct PasswordPrompt {
+    title: String,
+    body: String,
+    error: Option<String>,
+    action: PasswordAction,
+}
+
+fn is_password_error(e: &error::AppError) -> bool {
+    e.code == "NEED_PASSWORD" || e.code == "BAD_PASSWORD"
+}
+
 struct TreeRow {
     path: String,
     name: String,
@@ -217,6 +251,7 @@ struct DragEntry {
     archive: String,
     entry: String,
     name: String,
+    password: Option<String>,
 }
 
 fn prepare_drag_payload(value: &DragEntry) -> Option<ExternalDragPayload> {
@@ -228,7 +263,14 @@ fn prepare_drag_payload(value: &DragEntry) -> Option<ExternalDragPayload> {
     let dir = base.join(format!("{}-{}", std::process::id(), nanos));
     std::fs::create_dir_all(&dir).ok()?;
     let dest = dir.join(&value.name);
-    if reader::extract_entry_to_path(&value.archive, &value.entry, None, &dest).is_err() {
+    if reader::extract_entry_to_path(
+        &value.archive,
+        &value.entry,
+        value.password.as_deref(),
+        &dest,
+    )
+    .is_err()
+    {
         let _ = std::fs::remove_dir_all(&dir);
         return None;
     }
@@ -246,6 +288,9 @@ struct QzipApp {
     prefs: Prefs,
     search_input: Entity<InputState>,
     search_query: String,
+    password_input: Entity<InputState>,
+    password: Option<String>,
+    password_prompt: Option<PasswordPrompt>,
     tree_expanded: HashSet<String>,
     starred: bool,
     busy: bool,
@@ -338,6 +383,17 @@ impl QzipApp {
             }
         })
         .detach();
+        let password_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .masked(true)
+                .placeholder("输入密码")
+        });
+        cx.subscribe(&password_input, move |this: &mut Self, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.submit_password(cx);
+            }
+        })
+        .detach();
         let mut app = Self {
             mode,
             archive: None,
@@ -348,6 +404,9 @@ impl QzipApp {
             prefs: Prefs::default(),
             search_input,
             search_query: String::new(),
+            password_input,
+            password: None,
+            password_prompt: None,
             tree_expanded: HashSet::from([String::new()]),
             starred: false,
             busy: false,
@@ -369,10 +428,77 @@ impl QzipApp {
         }
     }
 
+    fn show_password_prompt(
+        &mut self,
+        title: &str,
+        body: String,
+        is_bad: bool,
+        action: PasswordAction,
+    ) {
+        self.password = None;
+        self.password_prompt = Some(PasswordPrompt {
+            title: title.to_string(),
+            body,
+            error: if is_bad {
+                Some("密码不正确，请重试".into())
+            } else {
+                None
+            },
+            action,
+        });
+    }
+
+    fn submit_password(&mut self, cx: &mut Context<Self>) {
+        let Some(prompt) = self.password_prompt.take() else {
+            return;
+        };
+        let value = self.password_input.read(cx).value().to_string();
+        if value.is_empty() {
+            self.password_prompt = Some(PasswordPrompt {
+                error: Some("请输入密码".into()),
+                ..prompt
+            });
+            cx.notify();
+            return;
+        }
+        self.password = Some(value);
+        self.notice = None;
+        match prompt.action {
+            PasswordAction::Open { path } => self.load_archive_async(&path, cx),
+            PasswordAction::Extract {
+                listing,
+                dest,
+                selected,
+                policy,
+                open_after,
+            } => self.start_extract(listing, dest, selected, policy, open_after, cx),
+            PasswordAction::Test => self.test_archive(cx),
+            PasswordAction::Preview => self.preview_selected(cx),
+            PasswordAction::Delete { entry } => self.delete_path(&entry, cx),
+        }
+        cx.notify();
+    }
+
     fn load_archive_sync(&mut self, path: &str) {
-        match reader::list_archive(path, None) {
+        match reader::list_archive(path, self.password.as_deref()) {
             Ok(listing) => {
+                self.password_prompt = None;
                 self.apply_listing(listing);
+            }
+            Err(e) if is_password_error(&e) => {
+                self.archive = None;
+                let is_bad = e.code == "BAD_PASSWORD";
+                self.show_password_prompt(
+                    "需要密码",
+                    format!(
+                        "「{}」已加密，请输入密码以继续。",
+                        archive_display_name(path)
+                    ),
+                    is_bad,
+                    PasswordAction::Open {
+                        path: path.to_string(),
+                    },
+                );
             }
             Err(e) => {
                 self.archive = None;
@@ -407,18 +533,35 @@ impl QzipApp {
 
     fn load_archive_async(&mut self, path: &str, cx: &mut Context<Self>) {
         let path = path.to_string();
+        let pw = self.password.clone();
         self.busy = true;
         self.status = "正在读取压缩包…".into();
         cx.spawn(async move |this, cx| {
             let p = path.clone();
+            let pw2 = pw.clone();
             let res = cx
                 .background_executor()
-                .spawn(async move { reader::list_archive(&p, None) })
+                .spawn(async move { reader::list_archive(&p, pw2.as_deref()) })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.busy = false;
                 match res {
-                    Ok(listing) => this.apply_listing(listing),
+                    Ok(listing) => {
+                        this.password_prompt = None;
+                        this.apply_listing(listing);
+                    }
+                    Err(e) if is_password_error(&e) => {
+                        let is_bad = e.code == "BAD_PASSWORD";
+                        this.show_password_prompt(
+                            "需要密码",
+                            format!(
+                                "「{}」已加密，请输入密码以继续。",
+                                archive_display_name(&path)
+                            ),
+                            is_bad,
+                            PasswordAction::Open { path: path.clone() },
+                        );
+                    }
                     Err(e) => {
                         this.notice = Some(Notice {
                             title: "无法打开压缩包".into(),
@@ -454,6 +597,7 @@ impl QzipApp {
                 if mode == Mode::Settings {
                     open_archive_window(path.clone(), false, cx);
                 } else {
+                    this.password = None;
                     this.load_archive_async(&path, cx);
                 }
                 cx.notify();
@@ -537,6 +681,15 @@ impl QzipApp {
         open_after: bool,
         cx: &mut Context<Self>,
     ) {
+        let pw = self.password.clone();
+        let listing_name = listing.name.clone();
+        let retry = PasswordAction::Extract {
+            listing: listing.clone(),
+            dest: dest.clone(),
+            selected: selected.clone(),
+            policy: policy.clone(),
+            open_after,
+        };
         self.busy = true;
         self.status = "正在解压…".into();
         cx.spawn(async move |this, cx| {
@@ -549,7 +702,7 @@ impl QzipApp {
                         path,
                         dest: dest_for_task,
                         selected,
-                        password: None,
+                        password: pw,
                         policy: Some(policy),
                     };
                     reader::extract_archive(&req, &tracker())
@@ -581,6 +734,15 @@ impl QzipApp {
                             action: ModalAction::None,
                             wide: false,
                         });
+                    }
+                    Err(e) if is_password_error(&e) => {
+                        let is_bad = e.code == "BAD_PASSWORD";
+                        this.show_password_prompt(
+                            "需要密码",
+                            format!("「{}」已加密，请输入密码以继续。", listing_name),
+                            is_bad,
+                            retry.clone(),
+                        );
                     }
                     Err(e) => {
                         this.notice = Some(Notice {
@@ -725,6 +887,7 @@ impl QzipApp {
             }
             let _ = this.update(cx, |this, cx| {
                 let path = listing.path.clone();
+                let pw = this.password.clone();
                 this.busy = true;
                 this.status = "正在添加文件…".into();
                 cx.notify();
@@ -736,7 +899,7 @@ impl QzipApp {
                             let req = AddRequest {
                                 archive,
                                 sources,
-                                password: None,
+                                password: pw,
                                 level,
                                 method: Some("deflate".into()),
                             };
@@ -775,6 +938,8 @@ impl QzipApp {
 
     fn test_archive(&mut self, cx: &mut Context<Self>) {
         let Some(listing) = self.archive.clone() else { return };
+        let pw = self.password.clone();
+        let listing_name = listing.name.clone();
         self.busy = true;
         self.status = "正在测试压缩包…".into();
         cx.spawn(async move |this, cx| {
@@ -784,7 +949,7 @@ impl QzipApp {
                 .spawn(async move {
                     let req = ArchiveRequest {
                         path,
-                        password: None,
+                        password: pw,
                     };
                     reader::test_archive(&req, &tracker())
                 })
@@ -809,6 +974,15 @@ impl QzipApp {
                             action: ModalAction::None,
                             wide: false,
                         });
+                    }
+                    Err(e) if is_password_error(&e) => {
+                        let is_bad = e.code == "BAD_PASSWORD";
+                        this.show_password_prompt(
+                            "需要密码",
+                            format!("「{}」已加密，请输入密码以继续。", listing_name),
+                            is_bad,
+                            PasswordAction::Test,
+                        );
                     }
                     Err(e) => {
                         this.status = "测试失败".into();
@@ -860,11 +1034,13 @@ impl QzipApp {
         }
         self.busy = true;
         self.status = "正在读取预览…".into();
+        let pw = self.password.clone();
+        let listing_name = listing.name.clone();
         cx.spawn(async move |this, cx| {
             let req = PreviewRequest {
                 path: listing.path.clone(),
                 entry: sel.clone(),
-                password: None,
+                password: pw,
             };
             let res = cx
                 .background_executor()
@@ -893,6 +1069,15 @@ impl QzipApp {
                             action: ModalAction::None,
                             wide: true,
                         });
+                    }
+                    Err(e) if is_password_error(&e) => {
+                        let is_bad = e.code == "BAD_PASSWORD";
+                        this.show_password_prompt(
+                            "需要密码",
+                            format!("「{}」已加密，请输入密码以继续。", listing_name),
+                            is_bad,
+                            PasswordAction::Preview,
+                        );
                     }
                     Err(e) => {
                         this.notice = Some(Notice {
@@ -944,17 +1129,21 @@ impl QzipApp {
         let Some(listing) = self.archive.clone() else { return };
         let path = listing.path.clone();
         let entry = entry.to_string();
+        let pw = self.password.clone();
+        let listing_name = listing.name.clone();
         self.busy = true;
         self.status = "正在删除条目…".into();
         cx.spawn(async move |this, cx| {
             let archive = path.clone();
+            let pw2 = pw.clone();
+            let entry_for_req = entry.clone();
             let res = cx
                 .background_executor()
                 .spawn(async move {
                     let req = DeleteRequest {
                         path: archive,
-                        entries: vec![entry],
-                        password: None,
+                        entries: vec![entry_for_req],
+                        password: pw2,
                     };
                     reader::delete_entries(&req)
                 })
@@ -965,6 +1154,17 @@ impl QzipApp {
                     Ok(()) => {
                         this.selection = None;
                         this.load_archive_async(&path, cx);
+                    }
+                    Err(e) if is_password_error(&e) => {
+                        let is_bad = e.code == "BAD_PASSWORD";
+                        this.show_password_prompt(
+                            "需要密码",
+                            format!("「{}」已加密，请输入密码以继续。", listing_name),
+                            is_bad,
+                            PasswordAction::Delete {
+                                entry: entry.clone(),
+                            },
+                        );
                     }
                     Err(e) => {
                         this.notice = Some(Notice {
@@ -1050,9 +1250,39 @@ impl QzipApp {
     }
 
     fn finder_extension(&mut self) {
+        let app_bundle = std::env::current_exe()
+            .ok()
+            .and_then(|p| {
+                p.parent()
+                    .and_then(|p| p.parent())
+                    .and_then(|p| p.parent())
+                    .map(|p| p.to_path_buf())
+            });
+        let mut ok = false;
+        if let Some(bundle) = app_bundle {
+            let appex = bundle.join("Contents/PlugIns/QZipFinderSync.appex");
+            if appex.exists() {
+                let add_ok = Command::new("/usr/bin/pluginkit")
+                    .arg("-a")
+                    .arg(&appex)
+                    .status()
+                    .map(|s| s.success())
+                    .unwrap_or(false);
+                let use_ok = Command::new("/usr/bin/pluginkit")
+                    .args(["-e", "use", "-i", "com.phanthy.qzip.FinderSync"])
+                    .status()
+                    .map(|s| s.success())
+                    .unwrap_or(false);
+                ok = add_ok && use_ok;
+            }
+        }
         self.notice = Some(Notice {
             title: "访达右键菜单".into(),
-            body: "访达右键扩展由 release/qzip.app 提供；GPUI 版本暂未内置 Finder Sync 扩展。\n可先启动一次 qzip.app，在「系统设置 → 通用 → 登录项与扩展 → 访达扩展」中启用轻zip 访达扩展。".into(),
+            body: if ok {
+                "已启用访达右键扩展。\n若菜单未立即出现，请在 系统设置 → 通用 → 登录项与扩展 → 访达扩展 中确认已开启「轻zip 访达扩展」。".into()
+            } else {
+                "未找到内置的访达右键扩展。\n请将 qzip-gpui.app 放入「应用程序」文件夹后重试。".into()
+            },
             confirm_label: None,
             action: ModalAction::None,
             wide: false,
@@ -1712,6 +1942,7 @@ impl QzipApp {
                 archive: listing.path.clone(),
                 entry: e.path.clone(),
                 name: e.name.clone(),
+                password: self.password.clone(),
             };
             let row = div()
                 .id(("row", idx))
@@ -2540,6 +2771,134 @@ impl QzipApp {
             )
     }
 
+    fn render_password_modal(&self, t: &Tokens, cx: &mut Context<Self>) -> Option<Div> {
+        let prompt = self.password_prompt.as_ref()?;
+        let title = prompt.title.clone();
+        let body = prompt.body.clone();
+        let error = prompt.error.clone();
+        let mut card = div()
+            .relative()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .w(px(420.))
+            .bg(t.panel)
+            .rounded(px(16.))
+            .border_1()
+            .border_color(t.border)
+            .p(px(22.))
+            .shadow(vec![BoxShadow {
+                color: ca(0x0a1c2626).into(),
+                offset: point(px(0.), px(18.)),
+                blur_radius: px(55.),
+                spread_radius: px(0.),
+                inset: false,
+            }])
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .text_size(px(16.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(t.text)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .id("pw-modal-close")
+                            .size(px(26.))
+                            .rounded(px(7.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .hover(|s| s.bg(t.hover))
+                            .child(icons::icon("close", 15., t.text3))
+                            .on_click(cx.listener(|this: &mut Self, _, _, cx| {
+                                this.password_prompt = None;
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .text_size(px(13.))
+                    .text_color(t.text2)
+                    .child(body),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .h(px(38.))
+                    .px(px(12.))
+                    .rounded(px(10.))
+                    .bg(t.input_bg)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .child(
+                        Input::new(&self.password_input)
+                            .appearance(false)
+                            .bordered(false)
+                            .focus_bordered(false)
+                            .flex_1()
+                            .min_w(px(0.))
+                            .h(px(26.))
+                            .text_size(px(13.))
+                            .text_color(t.text),
+                    ),
+            );
+        if let Some(err) = error {
+            card = card.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(t.danger)
+                    .child(err),
+            );
+        }
+        card = card.child(
+            div()
+                .flex()
+                .items_center()
+                .justify_end()
+                .gap(px(8.))
+                .child(secondary_button(
+                    t,
+                    "pw-modal-cancel",
+                    "",
+                    0x000000,
+                    "取消",
+                    cx.listener(|this: &mut Self, _, _, cx| {
+                        this.password_prompt = None;
+                        cx.notify();
+                    }),
+                ))
+                .child(primary_button(
+                    t,
+                    "pw-modal-ok",
+                    "确定",
+                    cx.listener(|this: &mut Self, _, _, cx| {
+                        this.submit_password(cx);
+                        cx.notify();
+                    }),
+                )),
+        );
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(ca(0x00000066))
+                .child(card),
+        )
+    }
+
     fn render_modal(&self, t: &Tokens, cx: &mut Context<Self>) -> Option<Div> {
         let n = self.notice.as_ref()?;
         let title = n.title.clone();
@@ -2820,6 +3179,9 @@ impl Render for QzipApp {
             }
         }
         if let Some(modal) = self.render_modal(&t, cx) {
+            root = root.child(modal);
+        }
+        if let Some(modal) = self.render_password_modal(&t, cx) {
             root = root.child(modal);
         }
         root
