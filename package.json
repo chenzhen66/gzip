@@ -1,0 +1,25 @@
+{
+  "name": "qzip",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-dialog": "2.9.0"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "@tauri-apps/cli": "2.13.1",
+    "puppeteer-core": "^24.43.1",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  },
+  "description": "轻zip (qzip) — 用 Rust 编写的原生 macOS 压缩软件，优先适配 Apple Silicon",
+  "license": "Apache-2.0"
+}

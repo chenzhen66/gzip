@@ -1,0 +1,60 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="120" y1="60" x2="900" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F1F1F4"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="260" y1="300" x2="700" y2="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFD36B"/>
+      <stop offset="1" stop-color="#F5A623"/>
+    </linearGradient>
+    <linearGradient id="sky" x1="300" y1="290" x2="760" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7CC4FF"/>
+      <stop offset="1" stop-color="#3D82F5"/>
+    </linearGradient>
+    <linearGradient id="coral" x1="300" y1="280" x2="740" y2="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF9D63"/>
+      <stop offset="1" stop-color="#F0554B"/>
+    </linearGradient>
+    <linearGradient id="zip" x1="500" y1="356" x2="520" y2="774" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#383840"/>
+      <stop offset="1" stop-color="#1D1D22"/>
+    </linearGradient>
+    <filter id="cardShadow" x="160" y="200" width="720" height="720" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="30" stdDeviation="26" flood-color="#8A3A20" flood-opacity="0.22"/>
+    </filter>
+    <filter id="sliderShadow" x="420" y="200" width="200" height="240" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#4A2410" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+
+  <rect x="40" y="40" width="944" height="944" rx="218" fill="url(#bg)"/>
+  <rect x="43" y="43" width="938" height="938" rx="215" fill="none" stroke="#E4E4E9" stroke-width="6"/>
+  <rect x="56" y="56" width="912" height="912" rx="204" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.9"/>
+
+  <g filter="url(#cardShadow)">
+    <rect x="244" y="316" width="500" height="420" rx="94" fill="url(#amber)" transform="rotate(-12 494 526)"/>
+    <rect x="280" y="306" width="500" height="420" rx="94" fill="url(#sky)" transform="rotate(10 530 516)"/>
+    <rect x="282" y="284" width="460" height="468" rx="106" fill="url(#coral)"/>
+    <rect x="282" y="284" width="460" height="120" rx="106" fill="#FFFFFF" opacity="0.10"/>
+
+    <g fill="#FFFFFF">
+      <rect x="450" y="404" width="30" height="18" rx="9"/><rect x="544" y="404" width="30" height="18" rx="9"/>
+      <rect x="450" y="440" width="30" height="18" rx="9"/><rect x="544" y="440" width="30" height="18" rx="9"/>
+      <rect x="450" y="476" width="30" height="18" rx="9"/><rect x="544" y="476" width="30" height="18" rx="9"/>
+      <rect x="450" y="512" width="30" height="18" rx="9"/><rect x="544" y="512" width="30" height="18" rx="9"/>
+      <rect x="450" y="548" width="30" height="18" rx="9"/><rect x="544" y="548" width="30" height="18" rx="9"/>
+      <rect x="450" y="584" width="30" height="18" rx="9"/><rect x="544" y="584" width="30" height="18" rx="9"/>
+      <rect x="450" y="620" width="30" height="18" rx="9"/><rect x="544" y="620" width="30" height="18" rx="9"/>
+      <rect x="450" y="656" width="30" height="18" rx="9"/><rect x="544" y="656" width="30" height="18" rx="9"/>
+      <rect x="450" y="692" width="30" height="18" rx="9"/><rect x="544" y="692" width="30" height="18" rx="9"/>
+    </g>
+    <rect x="486" y="356" width="52" height="418" rx="24" fill="url(#zip)"/>
+  </g>
+
+  <g filter="url(#sliderShadow)">
+    <rect x="456" y="244" width="112" height="164" rx="54" fill="#2B2B31"/>
+    <circle cx="512" cy="298" r="21" fill="#FFC24D"/>
+    <rect x="492" y="342" width="40" height="11" rx="5.5" fill="#8E8E98"/>
+  </g>
+</svg>

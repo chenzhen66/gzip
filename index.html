@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>轻zip</title>
+    <link rel="icon" type="image/png" href="/icon.png" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Main window: settings only -->
+      <div class="settings-shell" id="settings-shell" hidden>
+        <header class="set-titlebar" data-tauri-drag-region="deep">
+          <div class="set-brand" data-tauri-drag-region>
+            <img src="/icon.png" class="set-logo" alt="" draggable="false" data-tauri-drag-region />
+            <div class="set-brand-text" data-tauri-drag-region>
+              <span class="set-name" data-tauri-drag-region>轻zip</span>
+              <span class="set-en" data-tauri-drag-region>qzip</span>
+            </div>
+          </div>
+        </header>
+        <main class="set-main">
+          <div class="set-head">
+            <h1>设置</h1>
+          </div>
+          <div id="settings-content"></div>
+          <div class="set-actions">
+            <div class="set-actions-left">
+              <button class="btn btn-secondary btn-sm" id="set-register" type="button"><span data-ico="link" data-size="15" data-color="#F27A3D"></span><span>注册文件关联</span></button>
+              <button class="btn btn-secondary btn-sm" id="set-finder" type="button"><span data-ico="folderPlus" data-size="15" data-color="#F2A93B"></span><span>启用访达右键菜单</span></button>
+            </div>
+            <button class="btn btn-primary btn-sm" id="set-done" type="button">完成</button>
+          </div>
+        </main>
+      </div>
+
+      <!-- Compact archive window (one archive per window) -->
+      <div class="archive-shell" id="archive-shell" hidden>
+        <header class="ac-titlebar" data-tauri-drag-region="deep">
+          <div class="ac-title-left" data-tauri-drag-region>
+            <span class="ac-title-badge" id="ac-title-badge" data-tauri-drag-region>ZIP</span>
+            <span class="ac-title-name" id="ac-title-name" data-tauri-drag-region>压缩包</span>
+            <span class="ac-title-lock" id="ac-title-lock" hidden title="已加密" data-tauri-drag-region><span data-ico="lock" data-size="15" data-color="#E0A020"></span></span>
+            <span class="ac-title-stat" id="ac-title-stat" data-tauri-drag-region></span>
+          </div>
+          <div class="ac-title-right">
+            <button class="ac-title-btn" id="ac-title-fav" title="收藏此压缩包" type="button"><span data-ico="star" data-size="17" data-color="#F5B301"></span></button>
+          </div>
+        </header>
+
+        <div class="ac-toolbar">
+          <div class="ac-tools" id="ac-tools">
+            <button class="ac-tool" id="actb-open" type="button" title="打开其他压缩包（⌘O）"><span class="ac-tool-ico" data-ico="folderOpen" data-size="27" data-color="#F2A93B"></span><span>打开</span></button>
+            <div class="ac-tool-split">
+              <button class="ac-tool" id="actb-extract" type="button" title="智能解压（⌘E）"><span class="ac-tool-ico" data-ico="extract" data-size="27" data-color="#F27A3D"></span><span id="actb-extract-label">解压</span></button>
+              <button class="ac-tool-caret" id="actb-extract-menu" type="button" title="更多解压选项" aria-label="更多解压选项"><span data-ico="caretDown" data-size="15" data-color="#7A7A82"></span></button>
+            </div>
+            <span class="ac-tool-sep"></span>
+            <button class="ac-tool" id="actb-new" type="button" title="新建压缩包（⌘N）"><span class="ac-tool-ico" data-ico="archive" data-size="27" data-color="#7C5CFF"></span><span>新建</span></button>
+            <button class="ac-tool" id="actb-add" type="button" title="向当前 ZIP 添加文件"><span class="ac-tool-ico" data-ico="add" data-size="27" data-color="#3B9BFF"></span><span>添加</span></button>
+            <button class="ac-tool" id="actb-delete" type="button" title="删除选中的条目"><span class="ac-tool-ico" data-ico="trash" data-size="27" data-color="#F05D5E"></span><span>删除</span></button>
+            <button class="ac-tool" id="actb-test" type="button" title="测试压缩包完整性"><span class="ac-tool-ico" data-ico="shield" data-size="27" data-color="#5B6CFF"></span><span>测试</span></button>
+            <button class="ac-tool" id="actb-preview" type="button" title="预览选中的文件（空格）"><span class="ac-tool-ico" data-ico="eye" data-size="27" data-color="#E0569B"></span><span>查看</span></button>
+            <button class="ac-tool" id="actb-more" type="button" title="更多操作"><span class="ac-tool-ico" data-ico="more" data-size="27" data-color="#6E6E73"></span><span>更多</span></button>
+          </div>
+          <div class="ac-toolbar-right">
+            <div class="ac-search" id="ac-search-box">
+              <span data-ico="search" data-size="15" data-color="#8E8E93"></span>
+              <input id="ac-search-input" type="text" placeholder="搜索当前文件夹" autocomplete="off" spellcheck="false" />
+              <button class="ac-search-clear" id="ac-search-clear" type="button" title="清除搜索" hidden><span data-ico="close" data-size="12"></span></button>
+            </div>
+            <button class="ac-tool ac-tool-compact" id="actb-reveal" type="button" title="在访达中显示压缩包"><span class="ac-tool-ico" data-ico="folderOpen" data-size="25" data-color="#F2A93B"></span><span>访达</span></button>
+            <button class="ac-tool ac-tool-compact" id="actb-close" type="button" title="关闭压缩包窗口"><span class="ac-tool-ico" data-ico="close" data-size="25" data-color="#6E6E73"></span><span>关闭</span></button>
+          </div>
+        </div>
+
+        <div class="ac-body">
+          <aside class="ac-tree-pane">
+            <div class="ac-tree-head">
+              <span>目录</span>
+              <button class="ac-tree-btn" id="ac-tree-collapse" type="button" title="折叠目录树"><span data-ico="layers" data-size="14" data-color="#8E8E93"></span></button>
+            </div>
+            <div class="ac-tree" id="ac-tree" tabindex="0" role="tree" aria-label="压缩包目录"></div>
+          </aside>
+          <section class="ac-list-pane">
+            <div class="ac-list-head">
+              <div class="ac-crumbs" id="ac-crumbs"></div>
+              <div class="ac-view-note" id="ac-view-note"></div>
+            </div>
+            <div class="ac-table">
+              <div class="table-head" id="ac-table-head"></div>
+              <div class="table-body" id="ac-file-list" tabindex="0" role="listbox" aria-multiselectable="true"></div>
+            </div>
+          </section>
+        </div>
+
+        <footer class="ac-statusbar">
+          <div class="ac-status-left" id="ac-status-left"></div>
+          <div class="ac-status-right" id="ac-status-right"></div>
+        </footer>
+
+        <div class="loading-veil ac-loading-veil" id="ac-loading-veil" hidden>
+          <div class="spinner"></div>
+          <span>正在读取压缩包…</span>
+        </div>
+      </div>
+
+      <div id="drop-overlay">
+        <div class="drop-card">
+          <div class="drop-ico"><span data-ico="extract" data-size="34" data-color="#F27A3D"></span></div>
+          <strong id="drop-title">松开鼠标</strong>
+          <span id="drop-sub">拖入压缩包即可打开，拖入其他文件即可新建压缩包</span>
+        </div>
+      </div>
+      <div id="context-menu" hidden></div>
+      <div id="modal-root"></div>
+      <div id="toast-root"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

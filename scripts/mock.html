@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>qzip UI Mock</title>
+    <link rel="icon" type="image/png" href="/icon.png" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Main window: settings only -->
+      <div class="settings-shell" id="settings-shell" hidden>
+        <header class="set-titlebar" data-tauri-drag-region="deep">
+          <div class="set-brand" data-tauri-drag-region>
+            <img src="/icon.png" class="set-logo" alt="" draggable="false" data-tauri-drag-region />
+            <div class="set-brand-text" data-tauri-drag-region>
+              <span class="set-name" data-tauri-drag-region>轻zip</span>
+              <span class="set-en" data-tauri-drag-region>qzip</span>
+            </div>
+          </div>
+        </header>
+        <main class="set-main">
+          <div class="set-head">
+            <h1>设置</h1>
+          </div>
+          <div id="settings-content"></div>
+          <div class="set-actions">
+            <div class="set-actions-left">
+              <button class="btn btn-secondary btn-sm" id="set-register" type="button"><span data-ico="link" data-size="15" data-color="#F27A3D"></span><span>注册文件关联</span></button>
+              <button class="btn btn-secondary btn-sm" id="set-finder" type="button"><span data-ico="folderPlus" data-size="15" data-color="#F2A93B"></span><span>启用访达快速压缩</span></button>
+            </div>
+            <button class="btn btn-primary btn-sm" id="set-done" type="button">完成</button>
+          </div>
+        </main>
+      </div>
+
+      <!-- Compact archive window (one archive per window) -->
+      <div class="archive-shell" id="archive-shell" hidden>
+        <header class="ac-titlebar" data-tauri-drag-region="deep">
+          <div class="ac-title-left" data-tauri-drag-region>
+            <span class="ac-title-badge" id="ac-title-badge" data-tauri-drag-region>ZIP</span>
+            <span class="ac-title-name" id="ac-title-name" data-tauri-drag-region>压缩包</span>
+            <span class="ac-title-lock" id="ac-title-lock" hidden title="已加密" data-tauri-drag-region><span data-ico="lock" data-size="15" data-color="#E0A020"></span></span>
+            <span class="ac-title-stat" id="ac-title-stat" data-tauri-drag-region></span>
+          </div>
+          <div class="ac-title-right">
+            <button class="ac-title-btn" id="ac-title-fav" title="收藏此压缩包" type="button"><span data-ico="star" data-size="17" data-color="#F5B301"></span></button>
+          </div>
+        </header>
+
+        <div class="ac-toolbar">
+          <div class="ac-tools" id="ac-tools">
+            <button class="ac-tool" id="actb-open" type="button" title="打开其他压缩包（⌘O）"><span class="ac-tool-ico" data-ico="folderOpen" data-size="27" data-color="#F2A93B"></span><span>打开</span></button>
+            <div class="ac-tool-split">
+              <button class="ac-tool" id="actb-extract" type="button" title="智能解压（⌘E）"><span class="ac-tool-ico" data-ico="extract" data-size="27" data-color="#F27A3D"></span><span id="actb-extract-label">解压</span></button>
+              <button class="ac-tool-caret" id="actb-extract-menu" type="button" title="更多解压选项" aria-label="更多解压选项"><span data-ico="caretDown" data-size="15" data-color="#7A7A82"></span></button>
+            </div>
+            <span class="ac-tool-sep"></span>
+            <button class="ac-tool" id="actb-new" type="button" title="新建压缩包（⌘N）"><span class="ac-tool-ico" data-ico="archive" data-size="27" data-color="#7C5CFF"></span><span>新建</span></button>
+            <button class="ac-tool" id="actb-add" type="button" title="向当前 ZIP 添加文件"><span class="ac-tool-ico" data-ico="add" data-size="27" data-color="#3B9BFF"></span><span>添加</span></button>
+            <button class="ac-tool" id="actb-delete" type="button" title="删除选中的条目"><span class="ac-tool-ico" data-ico="trash" data-size="27" data-color="#F05D5E"></span><span>删除</span></button>
+            <button class="ac-tool" id="actb-test" type="button" title="测试压缩包完整性"><span class="ac-tool-ico" data-ico="shield" data-size="27" data-color="#5B6CFF"></span><span>测试</span></button>
+            <button class="ac-tool" id="actb-preview" type="button" title="预览选中的文件（空格）"><span class="ac-tool-ico" data-ico="eye" data-size="27" data-color="#E0569B"></span><span>查看</span></button>
+            <button class="ac-tool" id="actb-more" type="button" title="更多操作"><span class="ac-tool-ico" data-ico="more" data-size="27" data-color="#6E6E73"></span><span>更多</span></button>
+          </div>
+          <div class="ac-toolbar-right">
+            <div class="ac-search" id="ac-search-box">
+              <span data-ico="search" data-size="15" data-color="#8E8E93"></span>
+              <input id="ac-search-input" type="text" placeholder="搜索当前文件夹" autocomplete="off" spellcheck="false" />
+              <button class="ac-search-clear" id="ac-search-clear" type="button" title="清除搜索" hidden><span data-ico="close" data-size="12"></span></button>
+            </div>
+            <button class="ac-tool ac-tool-compact" id="actb-reveal" type="button" title="在访达中显示压缩包"><span class="ac-tool-ico" data-ico="folderOpen" data-size="25" data-color="#F2A93B"></span><span>访达</span></button>
+            <button class="ac-tool ac-tool-compact" id="actb-close" type="button" title="关闭压缩包窗口"><span class="ac-tool-ico" data-ico="close" data-size="25" data-color="#6E6E73"></span><span>关闭</span></button>
+          </div>
+        </div>
+
+        <div class="ac-body">
+          <aside class="ac-tree-pane">
+            <div class="ac-tree-head">
+              <span>目录</span>
+              <button class="ac-tree-btn" id="ac-tree-collapse" type="button" title="折叠目录树"><span data-ico="layers" data-size="14" data-color="#8E8E93"></span></button>
+            </div>
+            <div class="ac-tree" id="ac-tree" tabindex="0" role="tree" aria-label="压缩包目录"></div>
+          </aside>
+          <section class="ac-list-pane">
+            <div class="ac-list-head">
+              <div class="ac-crumbs" id="ac-crumbs"></div>
+              <div class="ac-view-note" id="ac-view-note"></div>
+            </div>
+            <div class="ac-table">
+              <div class="table-head" id="ac-table-head"></div>
+              <div class="table-body" id="ac-file-list" tabindex="0" role="listbox" aria-multiselectable="true"></div>
+            </div>
+          </section>
+        </div>
+
+        <footer class="ac-statusbar">
+          <div class="ac-status-left" id="ac-status-left"></div>
+          <div class="ac-status-right" id="ac-status-right"></div>
+        </footer>
+
+        <div class="loading-veil ac-loading-veil" id="ac-loading-veil" hidden>
+          <div class="spinner"></div>
+          <span>正在读取压缩包…</span>
+        </div>
+      </div>
+
+      <div id="drop-overlay">
+        <div class="drop-card">
+          <div class="drop-ico"><span data-ico="extract" data-size="34" data-color="#F27A3D"></span></div>
+          <strong id="drop-title">松开鼠标</strong>
+          <span id="drop-sub">拖入压缩包即可打开，拖入其他文件即可新建压缩包</span>
+        </div>
+      </div>
+      <div id="context-menu" hidden></div>
+      <div id="modal-root"></div>
+      <div id="toast-root"></div>
+    </div>
+    <script>
+      // Browser-only mock of the Tauri IPC layer so the full UI can be tested in Chromium.
+      (function () {
+        const callbacks = new Map();
+        const listeners = new Map();
+        let cbId = 0;
+        let jobCounter = 0;
+        let activeJob = null;
+        const now = Date.now();
+        const h = 3600 * 1000;
+        const d = 24 * h;
+        const downloads = '/Users/chenzhen/Downloads';
+
+        const basePrefs = {
+          defaultFormat: 'zip', defaultLevel: 5, defaultPolicy: 'rename',
+          openAfterExtract: false, confirmDelete: true, showHiddenFiles: true, theme: 'system',
+        };
+        const formats = [
+          { key: 'zip', label: 'ZIP', extension: 'zip', canCreate: true, supportsEncryption: true, supportsAppend: true, supportsDelete: true, supportsSplit: true, isSingleStream: false },
+          { key: '7z', label: '7Z', extension: '7z', canCreate: true, supportsEncryption: true, supportsAppend: false, supportsDelete: false, supportsSplit: true, isSingleStream: false },
+          { key: 'rar', label: 'RAR', extension: 'rar', canCreate: false, supportsEncryption: false, supportsAppend: false, supportsDelete: false, supportsSplit: false, isSingleStream: false },
+          { key: 'tar', label: 'TAR', extension: 'tar', canCreate: true, supportsEncryption: false, supportsAppend: false, supportsDelete: false, supportsSplit: true, isSingleStream: false },
+          { key: 'tar.gz', label: 'TAR.GZ', extension: 'tar.gz', canCreate: true, supportsEncryption: false, supportsAppend: false, supportsDelete: false, supportsSplit: true, isSingleStream: false },
+          { key: 'tar.bz2', label: 'TAR.BZ2', extension: 'tar.bz2', canCreate: true, supportsEncryption: false, supportsAppend: false, supportsDelete: false, supportsSplit: true, isSingleStream: false },
+          { key: 'tar.xz', label: 'TAR.XZ', extension: 'tar.xz', canCreate: true, supportsEncryption: false, supportsAppend: false, supportsDelete: false, supportsSplit: true, isSingleStream: false },
+          { key: 'tar.zst', label: 'TAR.ZST', extension: 'tar.zst', canCreate: true, supportsEncryption: false, supportsAppend: false, supportsDelete: false, supportsSplit: true, isSingleStream: false },
+          { key: 'gz', label: 'GZ', extension: 'gz', canCreate: true, supportsEncryption: false, supportsAppend: false, supportsDelete: false, supportsSplit: true, isSingleStream: true },
+          { key: 'bz2', label: 'BZ2', extension: 'bz2', canCreate: true, supportsEncryption: false, supportsAppend: false, supportsDelete: false, supportsSplit: true, isSingleStream: true },
+          { key: 'xz', label: 'XZ', extension: 'xz', canCreate: true, supportsEncryption: false, supportsAppend: false, supportsDelete: false, supportsSplit: true, isSingleStream: true },
+          { key: 'zst', label: 'ZST', extension: 'zst', canCreate: true, supportsEncryption: false, supportsAppend: false, supportsDelete: false, supportsSplit: true, isSingleStream: true },
+        ];
+
+        const entries = [
+          ['设计稿', true, 0, 0, 2 * d, null],
+          ['设计稿/首页-v4.png', false, 2_516_000, 2_380_000, 2 * d, 'Deflate'],
+          ['设计稿/图标', true, 0, 0, 3 * d, null],
+          ['设计稿/图标/app-icon.png', false, 684_000, 610_000, 3 * d, 'Deflate'],
+          ['设计稿/图标/logo.svg', false, 18_420, 5_210, 3 * d, 'Deflate'],
+          ['设计稿/配色规范.pdf', false, 1_240_000, 1_180_000, 4 * d, 'Deflate'],
+          ['文档', true, 0, 0, 5 * d, null],
+          ['文档/产品需求文档.pdf', false, 1_845_000, 1_220_000, 5 * d, 'Deflate'],
+          ['文档/会议纪要.md', false, 24_860, 8_430, 6 * h, 'Deflate'],
+          ['文档/合同', true, 0, 0, 9 * d, null],
+          ['文档/合同/合作协议.docx', false, 248_300, 96_400, 9 * d, 'Deflate'],
+          ['源代码', true, 0, 0, 10 * d, null],
+          ['源代码/Cargo.toml', false, 1_240, 590, 10 * d, 'Deflate'],
+          ['源代码/README.md', false, 4_210, 1_680, 10 * d, 'Deflate'],
+          ['源代码/src', true, 0, 0, 8 * h, null],
+          ['源代码/src/main.rs', false, 12_480, 4_120, 8 * h, 'Deflate'],
+          ['源代码/src/components', true, 0, 0, 8 * h, null],
+          ['源代码/src/components/App.tsx', false, 9_320, 3_040, 8 * h, 'Deflate'],
+          ['源代码/src/styles.css', false, 6_400, 2_050, 8 * h, 'Deflate'],
+          ['素材', true, 0, 0, 12 * d, null],
+          ['素材/图片', true, 0, 0, 12 * d, null],
+          ['素材/图片/hero-banner.jpg', false, 3_184_000, 3_010_000, 12 * d, 'Deflate'],
+          ['素材/演示视频.mp4', false, 48_210_000, 47_960_000, 12 * d, 'Store'],
+          ['素材/背景音乐.mp3', false, 6_420_000, 6_180_000, 15 * d, 'Deflate'],
+          ['LICENSE', false, 1_070, 620, 20 * d, 'Deflate'],
+          ['package.json', false, 1_180, 540, 4 * h, 'Deflate'],
+          ['使用说明.txt', false, 3_360, 1_180, 2 * h, 'Deflate'],
+        ].map(([path, isDir, size, packed, age, method], i) => {
+          const parts = path.split('/');
+          return {
+            path, name: parts[parts.length - 1], parent: parts.slice(0, -1).join('/'), isDir,
+            size, sizeKnown: true, compressedSize: packed, modifiedMs: now - age, crc32: isDir ? null : (0x5a3f1c00 + i * 7919) >>> 0,
+            method, encrypted: false, rawIndex: i, implicit: isDir,
+          };
+        });
+        function makeListing(opts = {}) {
+          const list = (opts.entries || entries).map((e) => ({ ...e }));
+          const files = list.filter((e) => !e.isDir);
+          const dirs = list.filter((e) => e.isDir);
+          const totalSize = files.reduce((a, e) => a + e.size, 0);
+          const totalCompressed = files.reduce((a, e) => a + e.compressedSize, 0);
+          return {
+            path: opts.path || downloads + '/项目资料备份.zip',
+            name: (opts.path || downloads + '/项目资料备份.zip').split('/').pop(),
+            format: opts.format || 'zip', formatLabel: opts.formatLabel || 'ZIP',
+            entries: list, totalFiles: files.length, totalDirs: dirs.length,
+            totalSize, totalCompressed, compressedKnown: true, archiveSize: totalCompressed + 4820,
+            ratio: totalCompressed / totalSize, comment: opts.comment ?? '2026 年度项目资料归档',
+            encrypted: !!opts.encrypted, isSplit: !!opts.isSplit, volumes: opts.volumes || [opts.path || downloads + '/项目资料备份.zip'],
+            methods: opts.methods || ['Deflate', 'Store'], warnings: [], entryCountRaw: list.length,
+          };
+        }
+        const actions = [];
+
+        function emit(event, payload) {
+          const ids = listeners.get(event) || [];
+          for (const id of ids) {
+            const cb = callbacks.get(id);
+            if (cb) {
+              try { cb({ event, id: 1, payload }); } catch (e) { console.error(e); }
+            }
+          }
+        }
+        function runJob(kind, plan) {
+          const jobId = kind + '-' + (++jobCounter);
+          let cancelled = false;
+          activeJob = { id: jobId, cancel: () => { cancelled = true; } };
+          const start = performance.now();
+          const steps = 18;
+          let i = 0;
+          const totalBytes = plan.totalBytes || 10_000_000;
+          const filesTotal = plan.filesTotal || 8;
+          const stepMs = plan.duration ? plan.duration / steps : 85;
+          const timer = setInterval(() => {
+            if (cancelled) {
+              clearInterval(timer);
+              activeJob = null;
+              emit('job-error', { jobId, kind, code: 'CANCELLED', message: '操作已取消' });
+              return;
+            }
+            i++;
+            const frac = Math.min(1, i / steps);
+            emit('job-progress', {
+              jobId, kind, phase: plan.phase, percent: frac >= 1 ? null : Math.round(frac * 100),
+              currentFile: plan.files[Math.min(plan.files.length - 1, Math.floor(frac * plan.files.length))],
+              processedBytes: Math.round(totalBytes * frac), totalBytes,
+              speedBps: totalBytes / ((performance.now() - start) / 1000 || 1), elapsedMs: Math.round(performance.now() - start),
+              etaSecs: frac >= 1 ? 0 : ((performance.now() - start) / 1000) * (1 - frac) / Math.max(0.01, frac),
+              filesDone: Math.min(filesTotal, Math.floor(frac * filesTotal)), filesTotal,
+            });
+            if (i >= steps) {
+              clearInterval(timer);
+              activeJob = null;
+              const result = plan.done(performance.now() - start, totalBytes, filesTotal);
+              emit('job-done', { jobId, kind, result });
+            }
+          }, stepMs);
+          return { jobId };
+        }
+
+        function mockStat(paths) {
+          const dirNames = ['设计稿', '素材', '文档'];
+          return paths.map((p) => {
+            const name = p.split('/').pop() || p;
+            const isDir = dirNames.includes(name) || !name.includes('.');
+            return { path: p, name, isDir, size: isDir ? 0 : (name.length * 137_000) % 4_000_000 + 28_000, exists: true };
+          });
+        }
+
+        const state = {
+          listing: makeListing(),
+          library: {
+            recents: [
+              { path: downloads + '/项目资料备份.zip', name: '项目资料备份.zip', format: 'zip', formatLabel: 'ZIP', size: 1_000_000, archiveSize: 70_000_000, addedAt: now - 2 * h, lastOpenedAt: now - 2 * h },
+              { path: downloads + '/照片备份.tar.gz', name: '照片备份.tar.gz', format: 'tar.gz', formatLabel: 'TAR.GZ', size: 4_812_000_000, archiveSize: 4_320_000_000, addedAt: now - d, lastOpenedAt: now - d },
+              { path: downloads + '/ubuntu-24.04.iso.7z', name: 'ubuntu-24.04.iso.7z', format: '7z', formatLabel: '7Z', size: 5_100_000_000, archiveSize: 1_860_000_000, addedAt: now - 2 * d, lastOpenedAt: now - 2 * d },
+              { path: downloads + '/日志归档.zip.001', name: '日志归档.zip.001', format: 'zip', formatLabel: 'ZIP', size: 320_000_000, archiveSize: 320_000_000, addedAt: now - 4 * d, lastOpenedAt: now - 4 * d },
+              { path: downloads + '/机密资料.7z', name: '机密资料.7z', format: '7z', formatLabel: '7Z', size: 88_000_000, archiveSize: 88_000_000, addedAt: now - 5 * d, lastOpenedAt: now - 5 * d },
+            ],
+            favorites: [
+              { path: downloads + '/项目资料备份.zip', name: '项目资料备份.zip', format: 'zip', formatLabel: 'ZIP', size: 70_000_000, archiveSize: 70_000_000, addedAt: now - 3 * d, lastOpenedAt: now - 2 * h },
+              { path: downloads + '/照片备份.tar.gz', name: '照片备份.tar.gz', format: 'tar.gz', formatLabel: 'TAR.GZ', size: 4_812_000_000, archiveSize: 4_320_000_000, addedAt: now - 5 * d, lastOpenedAt: now - d },
+            ],
+            prefs: { ...basePrefs },
+          },
+        };
+
+        const sampleText = `# 轻舟压缩 · 使用说明\n\n欢迎使用 **轻舟压缩（QingZip）** —— 一款用 Rust 编写、为 Apple Silicon 深度优化的原生压缩软件。\n\n## 支持的格式\n\n| 操作 | 格式 |\n| ---- | ---- |\n| 压缩 / 解压 | ZIP、7Z、TAR、TAR.GZ、TAR.BZ2、TAR.XZ、TAR.ZST、GZ、BZ2、XZ、ZST |\n| 仅解压 | RAR、RAR5、分卷压缩包（.001） |\n\n## 快捷操作\n\n- 双击文件夹进入目录，双击文件即可预览图片与文本\n- 按空格键快速预览选中的文件\n- 按 ⌘E 一键智能解压，按 ⌘N 新建压缩包\n- 选中多个项目后点击「解压选中」，只解压需要的文件\n\n## 安全说明\n\n- 路径穿越条目会被自动规范化，不会写到目标文件夹之外\n- 符号链接只有在指向目标文件夹内部时才会被创建\n- 支持 ZIP AES-256 与 7Z AES-256 加密\n\n> 轻舟已过万重山。\n`;
+        const rustSample = `use std::fs::File;\nuse std::io::{self, Read};\n\n/// 计算文件的校验和（示例文本）\npub fn read_header(path: &str) -> io::Result<Vec<u8>> {\n    let mut file = File::open(path)?;\n    let mut buf = vec![0u8; 16];\n    file.read_exact(&mut buf)?;\n    Ok(buf)\n}\n\nfn main() {\n    match read_header("archive.zip") {\n        Ok(bytes) => println!("magic: {:02x?}", bytes),\n        Err(err) => eprintln!("读取失败: {err}"),\n    }\n}\n`;
+        const svgImg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17b3a4"/><stop offset="1" stop-color="#1768e0"/></linearGradient></defs><rect width="640" height="420" rx="28" fill="url(#g)"/><circle cx="520" cy="90" r="120" fill="#fff" opacity=".14"/><circle cx="110" cy="360" r="160" fill="#fff" opacity=".1"/><rect x="84" y="120" width="150" height="180" rx="28" fill="#fff"/><rect x="146" y="128" width="26" height="164" rx="9" fill="#0f93a3"/><rect x="168" y="112" width="44" height="62" rx="20" fill="#0f93a3"/><text x="280" y="190" font-family="-apple-system,PingFang SC,sans-serif" font-size="40" font-weight="700" fill="#fff">轻舟压缩</text><text x="282" y="238" font-family="-apple-system,PingFang SC,sans-serif" font-size="20" fill="#e7fffb">原生 · 轻快 · 安全</text></svg>`;
+        const binarySample = '00000000  50 4b 03 04 14 00 00 00 08 00 5a 3f 1c 00 00 00  |PK........Z?....|\n00000010  00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff ff  |................|\n00000020  1f 00 00 00 00 00 00 0b 00 00 00 52 45 41 44 4d  |...........READM|\n00000030  45 2e 6d 64 55 54 09 00 03 8a 12 34 56 8a 12 34  |E.mdUT.....4V..4|\n';
+
+        window._callbacks = callbacks;
+        window.__mockActions = actions;
+        window.__mockState = state;
+        window.__TAURI_INTERNALS__ = {
+          metadata: { currentWindow: { label: new URLSearchParams(location.search).get('view') === 'archive' ? 'archive-1' : 'settings' }, currentWebview: { label: new URLSearchParams(location.search).get('view') === 'archive' ? 'archive-1' : 'settings', windowLabel: new URLSearchParams(location.search).get('view') === 'archive' ? 'archive-1' : 'settings' } },
+          convertFileSrc: (p) => p,
+          transformCallback: (cb, once) => { const id = ++cbId; callbacks.set(id, (arg) => { if (once) callbacks.delete(id); cb(arg); }); return id; },
+          unregisterCallback: (id) => { callbacks.delete(id); },
+          invoke: async (cmd, args = {}) => {
+            actions.push({ cmd, args });
+            const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+            switch (cmd) {
+              case 'load_library': await wait(40); return JSON.parse(JSON.stringify(state.library));
+              case 'save_library': state.library = JSON.parse(JSON.stringify(args.req)); return null;
+              case 'save_prefs': state.library.prefs = JSON.parse(JSON.stringify(args.prefs)); return null;
+              case 'open_settings_window': setTimeout(() => emit('mock-open-settings', {}), 10); return null;
+              case 'register_file_associations': return '已注册到系统。请在访达中右键压缩包，选择「打开方式 → 轻zip」。';
+              case 'install_finder_quick_action': return '已安装「以 qzip 压缩」。在访达中右键文件夹或文件，选择「快速操作 → 以 qzip 压缩」即可。';
+              case 'start_drag_out': return 1;
+              case 'plugin:window|close': state.closed = true; return null;
+              case 'plugin:window|start_dragging': state.dragging = (state.dragging || 0) + 1; return null;
+              case 'get_formats': return formats;
+              case 'app_info': return { version: '1.0.0', arch: 'aarch64', os: 'macos' };
+              case 'take_startup_paths': return [];
+              case 'plugin:event|listen': {
+                const { event, handler } = args;
+                if (!listeners.has(event)) listeners.set(event, []);
+                listeners.get(event).push(handler);
+                return handler;
+              }
+              case 'plugin:event|unlisten': return null;
+              case 'probe_path': return { isArchive: /\.(zip|7z|rar|tar\.gz|gz|001)$/i.test(args.req.path), format: 'zip', formatLabel: 'ZIP', isSplit: false };
+              case 'stat_paths': return mockStat(args.req.paths);
+              case 'plugin:dialog|open': {
+                await wait(80);
+                const o = args.options || {};
+                if (o.directory) return o.multiple ? [downloads + '/设计稿', downloads + '/素材'] : downloads + '/解压输出';
+                if (o.multiple) {
+                  if ((o.title || '').includes('要压缩的文件')) return [downloads + '/产品需求文档.pdf'];
+                  return [downloads + '/设计稿', downloads + '/素材', downloads + '/产品需求文档.pdf', downloads + '/项目资料备份.zip'];
+                }
+                return downloads + '/项目资料备份.zip';
+              }
+              case 'plugin:dialog|save': await wait(80); return args.options?.defaultPath || downloads + '/归档.zip';
+              case 'list_archive': {
+                await wait(260);
+                const p = args.req.path;
+                if (/机密资料\.7z$/.test(p)) {
+                  const pw = args.req.password;
+                  if (!pw) throw { code: 'NEED_PASSWORD', message: '此压缩包已加密，请输入密码' };
+                  if (pw !== 'qingzip') throw { code: 'BAD_PASSWORD', message: '密码不正确，请重试' };
+                  const locked = makeListing({ path: p, format: '7z', formatLabel: '7Z', comment: null, methods: ['LZMA2'], encrypted: true });
+                  locked.entries = locked.entries.map(e => ({ ...e, encrypted: !e.isDir && e.method !== null }));
+                  return JSON.parse(JSON.stringify(locked));
+                }
+                if (p === state.listing.path) return JSON.parse(JSON.stringify(state.listing));
+                if (/\.7z$/.test(p)) return makeListing({ path: p, format: '7z', formatLabel: '7Z', comment: null, methods: ['LZMA2'] });
+                if (/\.tar\.gz$/.test(p)) return makeListing({ path: p, format: 'tar.gz', formatLabel: 'TAR.GZ', comment: null, methods: ['TAR.GZ'] });
+                if (/\.001$/.test(p)) return makeListing({ path: p, isSplit: true, volumes: [p, p.replace(/001$/, '002'), p.replace(/001$/, '003')], comment: null });
+                return makeListing({ path: p });
+              }
+              case 'preview_entry': {
+                await wait(160);
+                const name = args.req.entry.split('/').pop();
+                const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+                const entry = state.listing.entries.find((e) => e.path === args.req.entry);
+                const size = entry ? entry.size : 1234;
+                if (['png', 'jpg', 'jpeg', 'svg', 'gif', 'webp', 'bmp'].includes(ext)) {
+                  const svg = svgImg.replace('轻舟压缩', name).replace('原生 · 轻快 · 安全', '图片预览示例 · SVG');
+                  return { kind: 'image', name, size, truncated: false, content: btoa(unescape(encodeURIComponent(svg))), mime: 'image/svg+xml', message: null };
+                }
+                if (ext === 'md' && (name === 'README.md' || name === '会议纪要.md')) return { kind: 'text', name, size, truncated: false, content: name === 'README.md' ? sampleText : '# 项目周会纪要\n\n## 本周进展\n- 完成解压引擎的流式解压与取消支持\n- 新增分卷压缩包读取（.001 格式）\n- 修复中文文件名在 ZIP 中的编码问题\n\n## 下周计划\n1. 支持从 ZIP 中直接删除条目\n2. 优化大文件压缩时的内存占用\n3. 完善预览面板的图片加载失败提示\n', mime: 'text/plain', message: null };
+                if (['rs', 'toml', 'tsx', 'css', 'txt', 'json', 'ts'].includes(ext)) return { kind: 'text', name, size, truncated: false, content: name === 'main.rs' ? rustSample : (name === '使用说明.txt' ? sampleText : `// ${name}\n// 这是一段用于界面预览的示例文本。\n\nfn demo() {\n    println!("Hello, QingZip!");\n}\n`), mime: 'text/plain', message: null };
+                if (ext === 'md') return { kind: 'text', name, size, truncated: false, content: sampleText + '\n' + sampleText + '\n' + sampleText, mime: 'text/plain', message: '文件较大，仅显示前 256 KB' };
+                return { kind: 'binary', name, size, truncated: true, content: binarySample, mime: 'application/octet-stream', message: '二进制文件，显示前 1 KB 的内容' };
+              }
+              case 'start_extract': {
+                const req = args.req;
+                const selected = req.selected || [];
+                const allFiles = state.listing.entries.filter((e) => !e.isDir);
+                const files = selected.length ? allFiles.filter((e) => selected.some((s) => e.path === s || e.path.startsWith(s + '/'))) : allFiles;
+                const bytes = files.reduce((a, e) => a + e.size, 0);
+                return runJob('extract', {
+                  phase: '正在解压', totalBytes: bytes, filesTotal: files.length,
+                  files: files.map((e) => e.name), duration: selected.length ? 900 : 1500,
+                  done: (elapsed) => ({ dest: req.dest, files: files.length, dirs: selected.length ? selected.filter((s) => state.listing.entries.find((e) => e.path === s)?.isDir).length : state.listing.totalDirs, bytes, skipped: req.dest && req.dest.includes('已存在') ? 2 : 0, links: 0, elapsedMs: elapsed, testOnly: false, testPassed: false }),
+                });
+              }
+              case 'start_test': return runJob('test', { phase: '正在测试', totalBytes: 71_000_000, filesTotal: state.listing.totalFiles, files: state.listing.entries.filter((e) => !e.isDir).map((e) => e.name), duration: 1300, done: (elapsed, bytes, files) => ({ dest: null, files, dirs: 0, bytes, skipped: 0, links: 0, elapsedMs: elapsed, testOnly: true, testPassed: true }) });
+              case 'start_compress': {
+                const req = args.req;
+                const names = req.sources.map((s) => s.split('/').pop());
+                return runJob('compress', { phase: '正在压缩', totalBytes: 5_284_000, filesTotal: names.filter((n) => n.includes('.')).length, files: names.length ? names : ['设计稿'], duration: 1500, done: (elapsed, _b, files) => ({ output: req.splitSize ? req.dest + '.001' : req.dest, volumes: req.splitSize ? [req.dest + '.001', req.dest + '.002', req.dest + '.003'] : [], files, dirs: 1, inputBytes: 5_284_000, outputBytes: req.level === 0 ? 5_290_000 : 2_146_000, elapsedMs: elapsed, format: req.format, warnings: req.format === 'zip' && req.level === 0 ? [] : [] }) });
+              }
+              case 'start_add': {
+                const req = args.req;
+                return runJob('add', { phase: '正在添加', totalBytes: 1_284_000, filesTotal: req.sources.length, files: req.sources.map((s) => s.split('/').pop()), duration: 1000, done: (elapsed, bytes, files) => {
+                  const existing = new Set(state.listing.entries.map((e) => e.path));
+                  for (const s of req.sources) {
+                    const name = s.split('/').pop();
+                    if (existing.has(name)) continue;
+                    state.listing.entries.push({ path: name, name, parent: '', isDir: false, size: 642_000, sizeKnown: true, compressedSize: 310_000, modifiedMs: Date.now(), crc32: 0x1234abcd, method: 'Deflate', encrypted: false, rawIndex: 99, implicit: false });
+                    state.listing.totalFiles += 1; state.listing.totalSize += 642_000; state.listing.totalCompressed += 310_000; state.listing.entryCountRaw += 1;
+                  }
+                  state.listing.entries.sort((a, b) => (a.isDir === b.isDir ? a.name.localeCompare(b.name) : a.isDir ? -1 : 1));
+                  state.listing.ratio = state.listing.totalCompressed / state.listing.totalSize;
+                  return { output: req.archive, addedFiles: files, addedDirs: 0, addedBytes: bytes, elapsedMs: elapsed, warnings: [] };
+                } });
+              }
+              case 'delete_entries': {
+                await wait(240);
+                const targets = args.entries;
+                state.listing.entries = state.listing.entries.filter((e) => !targets.some((t) => e.path === t || e.path.startsWith(t + '/')));
+                const files = state.listing.entries.filter((e) => !e.isDir);
+                state.listing.totalFiles = files.length; state.listing.totalDirs = state.listing.entries.filter((e) => e.isDir).length;
+                state.listing.totalSize = files.reduce((a, e) => a + e.size, 0); state.listing.totalCompressed = files.reduce((a, e) => a + e.compressedSize, 0);
+                state.listing.ratio = state.listing.totalSize ? state.listing.totalCompressed / state.listing.totalSize : 0;
+                return JSON.parse(JSON.stringify(state.listing));
+              }
+              case 'cancel_job': if (activeJob) activeJob.cancel(); return null;
+              case 'reveal_item': return null;
+              case 'open_path': return null;
+              default: console.warn('mock: unhandled command', cmd, args); return null;
+            }
+          },
+        };
+      })();
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

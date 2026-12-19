@@ -1,0 +1,42 @@
+[package]
+name = "qzip"
+version = "1.0.0"
+description = "轻zip (qzip) — 原生 Apple Silicon 压缩软件"
+authors = ["QingZip"]
+edition = "2021"
+rust-version = "1.90"
+
+[lib]
+name = "qzip_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zip = "9.9.0"
+tar = "0.4.47"
+flate2 = "1.1.11"
+bzip2 = "0.6.1"
+xz2 = "0.1.7"
+zstd = { version = "0.14.5", features = ["zstdmt"] }
+walkdir = "3.1.1"
+filetime = "0.2.30"
+encoding_rs = "0.8.44"
+base64 = "0.23.1"
+thiserror = "2.0.21"
+tempfile = "3.27.0"
+sevenz-rust2 = { version = "0.20.2", features = ["compress", "aes256", "bzip2", "zstd"] }
+unrar = "0.5.8"
+libc = "0.2.191"
+tauri-plugin-dragout = "0.2.0"
+sysinfo = "0.38.4"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
