@@ -212,6 +212,30 @@ struct TreeRow {
     is_root: bool,
 }
 
+#[derive(Clone)]
+struct DragEntry {
+    archive: String,
+    entry: String,
+    name: String,
+}
+
+fn prepare_drag_payload(value: &DragEntry) -> Option<ExternalDragPayload> {
+    let base = std::env::temp_dir().join("qzip-gpui-drag");
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    let dir = base.join(format!("{}-{}", std::process::id(), nanos));
+    std::fs::create_dir_all(&dir).ok()?;
+    let dest = dir.join(&value.name);
+    if reader::extract_entry_to_path(&value.archive, &value.entry, None, &dest).is_err() {
+        let _ = std::fs::remove_dir_all(&dir);
+        return None;
+    }
+    let is_dir = dest.is_dir();
+    Some(ExternalDragPayload::Files(FileDragPaths::new([(dest, is_dir)])))
+}
+
 struct QzipApp {
     mode: Mode,
     archive: Option<ArchiveListing>,
@@ -1684,6 +1708,11 @@ impl QzipApp {
             };
             let date = fmt_date(e.modified_ms);
             let method = e.method.clone().unwrap_or_else(|| "—".into());
+            let drag_value = DragEntry {
+                archive: listing.path.clone(),
+                entry: e.path.clone(),
+                name: e.name.clone(),
+            };
             let row = div()
                 .id(("row", idx))
                 .flex()
@@ -1700,6 +1729,8 @@ impl QzipApp {
                 })
                 .when(!selected && idx % 2 == 1, |d| d.bg(t.zebra))
                 .hover(|s| s.bg(t.row_hover))
+                .on_drag(drag_value, |_, _, _, cx| cx.new(|_| Empty))
+                .external_drag_payload(|value: &DragEntry, _, _| prepare_drag_payload(value))
                 .on_click(cx.listener(move |this: &mut Self, _, _, cx| {
                     if is_dir {
                         this.navigate_to(path.clone());
@@ -3066,6 +3097,7 @@ fn main() {
     });
     app.run(move |cx| {
         gpui_kit::init(cx);
+        let _ = std::fs::remove_dir_all(std::env::temp_dir().join("qzip-gpui-drag"));
         cx.spawn(async move |cx| loop {
             cx.background_executor().timer(Duration::from_millis(600)).await;
             let requests = take_finder_requests();

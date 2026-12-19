@@ -33,8 +33,9 @@ jobs:
           - 基于 GPUI（Metal 原生渲染）重写的界面，不使用 Tauri / WKWebView
           - 白色/石墨主题与彩色线性图标
           - 压缩/解压 ZIP、7Z、RAR、TAR、GZ、BZ2、XZ、ZST 等格式
+          - 支持从压缩包窗口拖出文件/文件夹到访达并解压
           - 访达右键扩展：压缩包显示解压菜单，文件/文件夹/多选显示压缩菜单
-          - SHA-256: d3e86a4a5d7b9b03950c89faa7e937ae7ac998cdb17abd9feb021a917725a09b"
+          - SHA-256: d75cb4fe4d087728f264c8f62196f294f3e43e69af3f56d31bf47ecb62997278"
             gh release upload v1.0.0 qzip-gpui-1.0.0-arm64.zip --clobber
           else
             gh release create v1.0.0 qzip-gpui-1.0.0-arm64.zip \
@@ -44,6 +45,7 @@ jobs:
           - 基于 GPUI（Metal 原生渲染）重写的界面，不使用 Tauri / WKWebView
           - 白色/石墨主题与彩色线性图标
           - 压缩/解压 ZIP、7Z、RAR、TAR、GZ、BZ2、XZ、ZST 等格式
+          - 支持从压缩包窗口拖出文件/文件夹到访达并解压
           - 访达右键扩展：压缩包显示解压菜单，文件/文件夹/多选显示压缩菜单
-          - SHA-256: d3e86a4a5d7b9b03950c89faa7e937ae7ac998cdb17abd9feb021a917725a09b"
+          - SHA-256: d75cb4fe4d087728f264c8f62196f294f3e43e69af3f56d31bf47ecb62997278"
           fi
