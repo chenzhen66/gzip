@@ -18,21 +18,32 @@ jobs:
       - name: Fetch release asset
         run: |
           git fetch --depth=1 origin release-assets
-          git show FETCH_HEAD:qzip-1.0.0-arm64.zip > qzip-1.0.0-arm64.zip
-          ls -lh qzip-1.0.0-arm64.zip
+          git show FETCH_HEAD:qzip-gpui-1.0.0-arm64.zip > qzip-gpui-1.0.0-arm64.zip
+          ls -lh qzip-gpui-1.0.0-arm64.zip
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          gh release delete-asset v1.0.0 qzip-1.0.0-arm64.zip -y || true
           if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 qzip-1.0.0-arm64.zip --clobber
-          else
-            gh release create v1.0.0 qzip-1.0.0-arm64.zip \
-              --title "轻zip v1.0.0" \
-              --notes "轻zip v1.0.0（macOS / Apple Silicon arm64）
+            gh release edit v1.0.0 \
+              --title "轻zip v1.0.0（GPUI）" \
+              --notes "轻zip v1.0.0（GPUI 原生前端，macOS / Apple Silicon arm64）
 
+          - 基于 GPUI（Metal 原生渲染）重写的界面，不使用 Tauri / WKWebView
           - 白色/石墨主题与彩色线性图标
           - 压缩/解压 ZIP、7Z、RAR、TAR、GZ、BZ2、XZ、ZST 等格式
           - 访达右键扩展：压缩包显示解压菜单，文件/文件夹/多选显示压缩菜单
-          - SHA-256: 6ba9f4e5b55d457efe5c3c08c2423e53275327c1f5a9af8cfa40f65d948743e6"
+          - SHA-256: d3e86a4a5d7b9b03950c89faa7e937ae7ac998cdb17abd9feb021a917725a09b"
+            gh release upload v1.0.0 qzip-gpui-1.0.0-arm64.zip --clobber
+          else
+            gh release create v1.0.0 qzip-gpui-1.0.0-arm64.zip \
+              --title "轻zip v1.0.0（GPUI）" \
+              --notes "轻zip v1.0.0（GPUI 原生前端，macOS / Apple Silicon arm64）
+
+          - 基于 GPUI（Metal 原生渲染）重写的界面，不使用 Tauri / WKWebView
+          - 白色/石墨主题与彩色线性图标
+          - 压缩/解压 ZIP、7Z、RAR、TAR、GZ、BZ2、XZ、ZST 等格式
+          - 访达右键扩展：压缩包显示解压菜单，文件/文件夹/多选显示压缩菜单
+          - SHA-256: d3e86a4a5d7b9b03950c89faa7e937ae7ac998cdb17abd9feb021a917725a09b"
           fi

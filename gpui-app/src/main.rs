@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
+use std::time::Duration;
 
 #[path = "../../src-tauri/src/error.rs"]
 mod error;
@@ -231,8 +232,76 @@ impl QzipApp {
         Self::new(Mode::Settings, None, window, cx)
     }
 
-    fn new_archive(path: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::new(Mode::Archive, Some(path), window, cx)
+    fn new_archive(
+        path: String,
+        auto_extract: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut app = Self::new(Mode::Archive, Some(path), window, cx);
+        if auto_extract && app.archive.is_some() {
+            app.extract(false, cx);
+        }
+        app
+    }
+
+    fn new_compressing(
+        req: CompressRequest,
+        dest: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut app = Self::new(Mode::Archive, None, window, cx);
+        let dest_for_task = dest.clone();
+        app.busy = true;
+        app.status = "正在压缩…".into();
+        cx.spawn(async move |this, cx| {
+            let res = cx
+                .background_executor()
+                .spawn(async move { writer::compress_archive(&req, &tracker()) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.busy = false;
+                match res {
+                    Ok(sum) => {
+                        this.load_archive_sync(&dest_for_task);
+                        this.status = format!(
+                            "压缩完成 · {} 个文件 · {} → {} · {} 线程",
+                            sum.files,
+                            fmt_bytes(sum.input_bytes),
+                            fmt_bytes(sum.output_bytes),
+                            sum.threads
+                        );
+                        this.notice = Some(Notice {
+                            title: "压缩完成".into(),
+                            body: format!(
+                                "已压缩 {} 个文件\n{} → {}（{} 线程）\n{}",
+                                sum.files,
+                                fmt_bytes(sum.input_bytes),
+                                fmt_bytes(sum.output_bytes),
+                                sum.threads,
+                                dest_for_task
+                            ),
+                            confirm_label: None,
+                            action: ModalAction::None,
+                            wide: false,
+                        });
+                    }
+                    Err(e) => {
+                        this.notice = Some(Notice {
+                            title: "压缩失败".into(),
+                            body: e.message,
+                            confirm_label: None,
+                            action: ModalAction::None,
+                            wide: false,
+                        });
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        app
     }
 
     fn new(mode: Mode, path: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -359,7 +428,7 @@ impl QzipApp {
             let path = handle.path().to_string_lossy().to_string();
             let _ = this.update(cx, |this, cx| {
                 if mode == Mode::Settings {
-                    open_archive_window(path.clone(), cx);
+                    open_archive_window(path.clone(), false, cx);
                 } else {
                     this.load_archive_async(&path, cx);
                 }
@@ -2826,9 +2895,9 @@ fn open_settings_window(cx: &mut App) {
     .detach_and_log_err(cx);
 }
 
-fn open_archive_window(path: String, cx: &mut App) {
+fn archive_window_options(cx: &mut App) -> WindowOptions {
     let bounds = Bounds::centered(None, size(px(1080.), px(700.)), cx);
-    let options = WindowOptions {
+    WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(900.), px(600.))),
         titlebar: Some(TitlebarOptions {
@@ -2839,26 +2908,190 @@ fn open_archive_window(path: String, cx: &mut App) {
         app_owns_titlebar_drag: true,
         is_resizable: true,
         ..Default::default()
-    };
+    }
+}
+
+fn open_archive_window(path: String, auto_extract: bool, cx: &mut App) {
+    let options = archive_window_options(cx);
     gpui_kit::open_window(options, cx, move |window, cx| {
-        cx.new(|cx| QzipApp::new_archive(path.clone(), window, cx))
+        cx.new(|cx| QzipApp::new_archive(path.clone(), auto_extract, window, cx))
     })
     .detach_and_log_err(cx);
 }
 
-fn main() {
-    let initial = std::env::args()
-        .skip(1)
-        .find(|a| !a.starts_with('-') && Path::new(a).is_file());
-    gpui_kit::application()
-        .with_assets(AppAssets)
-        .run(move |cx| {
-            gpui_kit::init(cx);
-            if let Some(path) = initial {
-                open_archive_window(path, cx);
-            } else {
-                open_settings_window(cx);
+fn open_compress_window(req: CompressRequest, dest: String, cx: &mut App) {
+    let options = archive_window_options(cx);
+    gpui_kit::open_window(options, cx, move |window, cx| {
+        cx.new(|cx| QzipApp::new_compressing(req.clone(), dest.clone(), window, cx))
+    })
+    .detach_and_log_err(cx);
+}
+
+struct FinderRequest {
+    action: String,
+    format: Option<String>,
+    paths: Vec<String>,
+}
+
+fn take_finder_requests() -> Vec<FinderRequest> {
+    let mut dirs = Vec::new();
+    if let Ok(home) = std::env::var("HOME") {
+        dirs.push(
+            PathBuf::from(&home)
+                .join("Library/Containers/com.phanthy.qzip.FinderSync/Data/Library/Application Support/com.phanthy.qzip/requests"),
+        );
+        dirs.push(PathBuf::from(&home).join("Library/Application Support/com.phanthy.qzip/requests"));
+    }
+    let mut files = Vec::new();
+    for dir in dirs {
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            files.extend(
+                entries
+                    .flatten()
+                    .map(|e| e.path())
+                    .filter(|p| p.extension().map(|x| x == "req").unwrap_or(false)),
+            );
+        }
+    }
+    files.sort();
+    let mut out = Vec::new();
+    for file in files {
+        let Ok(text) = std::fs::read_to_string(&file) else { continue };
+        let _ = std::fs::remove_file(&file);
+        let mut lines = text.lines();
+        let action = lines.next().unwrap_or("").trim().to_string();
+        let mut format = None;
+        let mut paths = Vec::new();
+        for line in lines {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
             }
-            cx.activate(true);
-        });
+            if let Some(f) = line.strip_prefix("format=") {
+                format = Some(f.to_string());
+            } else if Path::new(line).exists() {
+                paths.push(line.to_string());
+            }
+        }
+        if !action.is_empty() && !paths.is_empty() {
+            out.push(FinderRequest { action, format, paths });
+        }
+    }
+    out
+}
+
+fn handle_finder_request(req: FinderRequest, cx: &mut App) {
+    match req.action.as_str() {
+        "compress" => {
+            let first = PathBuf::from(&req.paths[0]);
+            let parent = first
+                .parent()
+                .map(|p| p.to_path_buf())
+                .unwrap_or_else(|| PathBuf::from("."));
+            let raw_name = first
+                .file_name()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| "archive".into());
+            let stem = if first.is_dir() {
+                raw_name
+            } else {
+                formats::strip_extension(&raw_name)
+            };
+            let format_key = match req.format.as_deref() {
+                Some("7z") => "7z",
+                Some("tar.gz") => "tar.gz",
+                Some("tar.zst") => "tar.zst",
+                Some("tar.xz") => "tar.xz",
+                _ => "zip",
+            }
+            .to_string();
+            let ext = Format::from_key(&format_key)
+                .map(|f| f.default_extension())
+                .unwrap_or("zip");
+            let dest = parent
+                .join(format!("{}.{}", stem, ext))
+                .to_string_lossy()
+                .to_string();
+            let prefs = Prefs::default();
+            let compress_req = CompressRequest {
+                sources: req.paths.clone(),
+                dest: dest.clone(),
+                format: format_key.clone(),
+                level: prefs.default_level,
+                method: if format_key == "zip" {
+                    Some("deflate".into())
+                } else {
+                    None
+                },
+                password: None,
+                encrypt_names: false,
+                split_size: None,
+                comment: None,
+            };
+            open_compress_window(compress_req, dest, cx);
+        }
+        "open" => {
+            for p in &req.paths {
+                if formats::detect(p).is_some() {
+                    open_archive_window(p.clone(), false, cx);
+                }
+            }
+        }
+        "extract" => {
+            for p in &req.paths {
+                if formats::detect(p).is_some() {
+                    open_archive_window(p.clone(), true, cx);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn main() {
+    let cli_files: Vec<String> = std::env::args()
+        .skip(1)
+        .filter(|a| !a.starts_with('-') && Path::new(a).is_file())
+        .collect();
+    let app = gpui_kit::application().with_assets(AppAssets);
+    app.on_reopen(|cx| {
+        let requests = take_finder_requests();
+        if requests.is_empty() {
+            return;
+        }
+        for req in requests {
+            handle_finder_request(req, cx);
+        }
+        cx.activate(true);
+    });
+    app.run(move |cx| {
+        gpui_kit::init(cx);
+        cx.spawn(async move |cx| loop {
+            cx.background_executor().timer(Duration::from_millis(600)).await;
+            let requests = take_finder_requests();
+            if requests.is_empty() {
+                continue;
+            }
+            cx.update(|cx| {
+                for req in requests {
+                    handle_finder_request(req, cx);
+                }
+                cx.activate(true);
+            });
+        })
+        .detach();
+        let mut opened = 0usize;
+        for req in take_finder_requests() {
+            handle_finder_request(req, cx);
+            opened += 1;
+        }
+        for path in &cli_files {
+            open_archive_window(path.clone(), false, cx);
+            opened += 1;
+        }
+        if opened == 0 {
+            open_settings_window(cx);
+        }
+        cx.activate(true);
+    });
 }
