@@ -10,6 +10,14 @@
 
 ![压缩包窗口](docs/screenshots/03-archive-light.png)
 
+## GPUI 版本（Rust 原生前端，新）
+
+`gpui-app/` 是使用 **GPUI（Zed 的 Rust GPU UI 框架，Metal 原生渲染）** 重写的新前端，不再使用 WKWebView / HTML / TypeScript；压缩、解压、列表、测试、删除、线程调度等直接复用同一套 Rust 核心模块（`src-tauri/src` 中的 reader / writer / formats / cpu 等）。
+
+- 构建：`cd gpui-app && ./build_app.sh`，产物 `gpui-app/release/qzip-gpui.app`（arm64，约 20 MB，ad-hoc 签名）。
+- 支持：打开 ZIP / 7Z / RAR / TAR / GZ / BZ2 / XZ / ZST、文件夹进入与 `..` 返回、点击选择、智能解压 / 解压到…、新建 ZIP / 7Z、测试、删除 ZIP 条目、压缩包信息、默认格式 / 级别 / 同名策略设置；压缩与 7Z 解压使用 CPU 占用自适应多线程。
+- 当前 GPUI 版为原生界面 MVP：暂未接入密码输入、拖入/拖出、Finder Sync 右键扩展与多窗口（这些仍由根目录的 Tauri 版本提供）；后续继续在 GPUI 中补齐。
+
 ## 窗口结构
 
 ### 主窗口：仅设置
@@ -130,7 +138,10 @@
 ```
 .
 ├── index.html                  # 设置窗口 + 压缩包小窗 两套外壳
-├── src/                        # 前端 TypeScript 与样式
+├── gpui-app/                   # GPUI 原生前端（Rust，Metal 渲染；新）
+│   ├── src/main.rs             # GPUI 界面与操作
+│   └── build_app.sh            # 构建 qzip-gpui.app
+├── src/                        # Tauri 版前端 TypeScript 与样式（保留）
 │   ├── main.ts                 # 设置页、目录树、交互、弹窗、任务流、窗口初始化
 │   ├── api.ts                  # Tauri invoke / 事件封装与格式化工具
 │   ├── icons.ts                # SVG 图标（含多色工具栏图标）与文件类型映射
