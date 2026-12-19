@@ -33,22 +33,24 @@ class FinderSync: FIFinderSync {
         let menu = NSMenu(title: "")
         let img = icon()
         let paths = selectedPaths()
-        let hasArchive = paths.contains { archiveExts.contains(($0 as NSString).pathExtension.lowercased()) }
+        guard !paths.isEmpty else { return nil }
+        let archivesOnly = paths.allSatisfy { archiveExts.contains(($0 as NSString).pathExtension.lowercased()) }
 
-        func add(_ title: String, _ action: Selector, enabled: Bool = true) {
+        func add(_ title: String, _ action: Selector) {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.image = img
             item.target = self
-            item.isEnabled = enabled
+            item.isEnabled = true
             menu.addItem(item)
         }
 
-        add("用轻zip压缩为 ZIP", #selector(compressZip(_:)))
-        add("用轻zip压缩为 7Z", #selector(compress7z(_:)))
-        add("添加到压缩文件 (轻zip)", #selector(compressDefault(_:)))
-        if hasArchive {
+        if paths.count == 1 && archivesOnly {
+            add("解压到当前文件夹", #selector(extractArchive(_:)))
             add("用轻zip打开", #selector(openArchive(_:)))
-            add("用轻zip解压到当前文件夹", #selector(extractArchive(_:)))
+        } else {
+            add("用轻zip压缩为 ZIP", #selector(compressZip(_:)))
+            add("用轻zip压缩为 7Z", #selector(compress7z(_:)))
+            add("添加到压缩文件 (轻zip)", #selector(compressDefault(_:)))
         }
         return menu
     }
